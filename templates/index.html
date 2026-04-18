@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Feedback Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --border-hover: rgba(255,255,255,0.15);
+    --text: #f0eefc;
+    --muted: rgba(240,238,252,0.45);
+    --accent: #7c6fff;
+    --accent2: #e96bff;
+    --accent3: #54e5c8;
+    --pos: #54e5c8;
+    --neg: #ff6b8a;
+    --neu: #ffb86b;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 400;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    width: 600px; height: 600px;
+    background: radial-gradient(ellipse, rgba(124,111,255,0.12) 0%, transparent 70%);
+    top: -100px; left: -100px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    width: 500px; height: 500px;
+    background: radial-gradient(ellipse, rgba(233,107,255,0.08) 0%, transparent 70%);
+    bottom: -100px; right: -100px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    width: 100%; max-width: 780px;
+    position: relative; z-index: 1;
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    margin-bottom: 3.5rem;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(124,111,255,0.12);
+    border: 1px solid rgba(124,111,255,0.3);
+    color: var(--accent);
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 5px 14px; border-radius: 100px;
+    margin-bottom: 1.4rem;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 30%, rgba(124,111,255,0.9));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.8rem;
+  }
+  .subtitle {
+    font-size: 1rem; color: var(--muted);
+    font-weight: 300; line-height: 1.6;
+    max-width: 440px; margin: 0 auto;
+  }
+
+  /* MAIN CARD */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2.5rem;
+    margin-bottom: 1.5rem;
+    transition: border-color 0.3s;
+  }
+  .card:hover { border-color: var(--border-hover); }
+
+  .section-label {
+    font-size: 11px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 0.9rem;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--border);
+  }
+
+  textarea {
+    width: 100%;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem; font-weight: 300;
+    line-height: 1.7;
+    padding: 1.2rem 1.4rem;
+    resize: none; min-height: 160px;
+    transition: border-color 0.25s, background 0.25s;
+    outline: none;
+  }
+  textarea::placeholder { color: rgba(240,238,252,0.2); }
+  textarea:focus {
+    border-color: rgba(124,111,255,0.5);
+    background: rgba(124,111,255,0.04);
+  }
+
+  /* CHAR COUNTER */
+  .counter-row {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-top: 0.7rem;
+  }
+  .char-count { font-size: 12px; color: var(--muted); }
+  .char-count span { color: var(--accent); font-weight: 500; }
+
+  /* PRESETS */
+  .presets {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 0; margin-bottom: 1.6rem;
+  }
+  .preset-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: rgba(240,238,252,0.65);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; font-weight: 400;
+    padding: 5px 13px; border-radius: 100px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .preset-btn:hover {
+    background: rgba(124,111,255,0.1);
+    border-color: rgba(124,111,255,0.4);
+    color: var(--accent);
+  }
+
+  /* SUBMIT BTN */
+  .btn-wrap { display: flex; gap: 12px; margin-top: 1.6rem; }
+  .btn-analyze {
+    flex: 1;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    border: none; border-radius: 12px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem; font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 1rem 2rem;
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    position: relative; overflow: hidden;
+  }
+  .btn-analyze::before {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,255,0); transition: background 0.25s;
+  }
+  .btn-analyze:hover::before { background: rgba(255,255,255,0.08); }
+  .btn-analyze:active { transform: scale(0.98); }
+  .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-clear {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem; padding: 1rem 1.4rem;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-clear:hover { background: rgba(255,90,90,0.08); border-color: rgba(255,90,90,0.3); color: var(--neg); }
+
+  /* SPINNER */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* RESULTS */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem 2.5rem;
+    margin-bottom: 1.5rem;
+    display: none;
+    animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* SENTIMENT METER */
+  .sentiment-hero {
+    display: flex; align-items: center; gap: 1.5rem;
+    margin-bottom: 1.8rem;
+  }
+  .sentiment-icon {
+    width: 64px; height: 64px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; flex-shrink: 0;
+    position: relative; overflow: hidden;
+  }
+  .sentiment-icon::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 30%, rgba(255,255,255,0.15), transparent);
+  }
+  .icon-positive { background: rgba(84,229,200,0.15); border: 1px solid rgba(84,229,200,0.3); }
+  .icon-negative { background: rgba(255,107,138,0.15); border: 1px solid rgba(255,107,138,0.3); }
+  .icon-neutral  { background: rgba(255,184,107,0.15); border: 1px solid rgba(255,184,107,0.3); }
+
+  .sentiment-meta h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem; font-weight: 700;
+    line-height: 1.1;
+  }
+  .positive-label { color: var(--pos); }
+  .negative-label { color: var(--neg); }
+  .neutral-label  { color: var(--neu); }
+
+  .confidence-text {
+    font-size: 0.82rem; color: var(--muted); margin-top: 4px;
+  }
+  .confidence-text strong { color: var(--text); }
+
+  /* CONFIDENCE BAR */
+  .conf-bar-wrap { margin-bottom: 2rem; }
+  .conf-bar-bg {
+    background: rgba(255,255,255,0.06);
+    border-radius: 100px; height: 8px;
+    overflow: hidden; margin-top: 6px;
+  }
+  .conf-bar-fill {
+    height: 100%; border-radius: 100px;
+    transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    width: 0%;
+  }
+  .fill-positive { background: linear-gradient(90deg, #54e5c8, #20c9a0); }
+  .fill-negative { background: linear-gradient(90deg, #ff6b8a, #e63060); }
+  .fill-neutral  { background: linear-gradient(90deg, #ffb86b, #e69020); }
+
+  /* STATS GRID */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px; margin-bottom: 1.8rem;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 1rem;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem; font-weight: 700;
+    line-height: 1;
+  }
+  .stat-key {
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted);
+    margin-top: 5px;
+  }
+
+  /* KEYWORDS */
+  .keywords-wrap { margin-bottom: 1.5rem; }
+  .keyword-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tag {
+    font-size: 12px; padding: 4px 12px; border-radius: 100px;
+    font-weight: 400;
+  }
+  .tag-pos { background: rgba(84,229,200,0.1); border: 1px solid rgba(84,229,200,0.25); color: var(--pos); }
+  .tag-neg { background: rgba(255,107,138,0.1); border: 1px solid rgba(255,107,138,0.25); color: var(--neg); }
+  .tag-neu { background: rgba(255,184,107,0.1); border: 1px solid rgba(255,184,107,0.25); color: var(--neu); }
+
+  /* SCORE BREAKDOWN */
+  .breakdown { }
+  .breakdown-row {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 12px;
+  }
+  .br-label { font-size: 13px; color: var(--muted); width: 72px; flex-shrink: 0; }
+  .br-bar-bg {
+    flex: 1; height: 5px; background: rgba(255,255,255,0.06); border-radius: 100px; overflow: hidden;
+  }
+  .br-bar-fill {
+    height: 100%; border-radius: 100px;
+    transition: width 0.9s cubic-bezier(0.16, 1, 0.3, 1); width: 0%;
+  }
+  .br-pct { font-size: 12px; font-weight: 500; width: 36px; text-align: right; flex-shrink: 0; }
+
+  /* HISTORY */
+  .history-section { margin-top: 2.5rem; }
+  .history-section h3 {
+    font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 600;
+    color: var(--muted); margin-bottom: 1rem;
+    text-transform: uppercase; letter-spacing: 0.1em;
+  }
+  .history-list { display: flex; flex-direction: column; gap: 8px; }
+  .history-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.9rem 1.2rem;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; transition: all 0.2s;
+    font-size: 0.87rem;
+  }
+  .history-item:hover {
+    background: rgba(124,111,255,0.05);
+    border-color: rgba(124,111,255,0.2);
+  }
+  .hist-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .hist-text { flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-badge {
+    font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.1em; padding: 2px 8px; border-radius: 100px; flex-shrink: 0;
+  }
+  .hist-pos { background: rgba(84,229,200,0.1); color: var(--pos); }
+  .hist-neg { background: rgba(255,107,138,0.1); color: var(--neg); }
+  .hist-neu { background: rgba(255,184,107,0.1); color: var(--neu); }
+
+  /* FOOTER */
+  footer {
+    margin-top: 3rem; text-align: center;
+    font-size: 12px; color: rgba(240,238,252,0.18);
+    letter-spacing: 0.05em;
+  }
+
+  @media (max-width: 560px) {
+    .card { padding: 1.5rem; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .sentiment-hero { flex-direction: column; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="badge"><span class="badge-dot"></span> AI-Powered NLP</div>
+    <h1>Feedback Analyzer</h1>
+    <p class="subtitle">Decode the emotion behind any text — product reviews, customer feedback, or social comments — in seconds.</p>
+  </div>
+
+  <!-- INPUT CARD -->
+  <div class="card">
+    <div class="section-label">Input Text</div>
+    <p class="section-label" style="font-size:12px; text-transform:none; letter-spacing:0; color:var(--muted); margin-bottom:0.8rem;">Quick samples</p>
+    <div class="presets" id="presets">
+      <button class="preset-btn" data-text="This product is absolutely fantastic! Best purchase I've made this year. Highly recommend to everyone.">⭐ Positive review</button>
+      <button class="preset-btn" data-text="Terrible experience. The product broke after two days and customer support was completely unhelpful.">😡 Negative review</button>
+      <button class="preset-btn" data-text="The item arrived on time. It does what it says. Nothing special but nothing wrong either.">😐 Neutral feedback</button>
+      <button class="preset-btn" data-text="I have mixed feelings — the design is beautiful but the battery life is quite disappointing.">🤔 Mixed opinion</button>
+    </div>
+
+    <textarea id="reviewText" placeholder="Type or paste your text here… product reviews, customer feedback, survey responses, social media posts — anything goes." maxlength="1200"></textarea>
+
+    <div class="counter-row">
+      <div class="char-count"><span id="charCount">0</span> / 1200 characters</div>
+    </div>
+
+    <div class="btn-wrap">
+      <button class="btn-analyze" id="analyzeBtn" onclick="analyzeSentiment()">
+        <div class="spinner" id="spinner"></div>
+        <span id="btnLabel">Analyze Sentiment</span>
+      </button>
+      <button class="btn-clear" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <!-- RESULT CARD -->
+  <div class="result-card" id="resultCard">
+
+    <div class="section-label">Analysis Result</div>
+
+    <div class="sentiment-hero">
+      <div class="sentiment-icon" id="sentimentIcon">🙂</div>
+      <div class="sentiment-meta">
+        <h2 id="sentimentLabel" class="positive-label">Positive</h2>
+        <div class="confidence-text">Confidence: <strong id="confidenceText">92%</strong> &nbsp;·&nbsp; <span id="wordCount">0</span> words analyzed</div>
+      </div>
+    </div>
+
+    <div class="conf-bar-wrap">
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
+        <span>Confidence score</span>
+        <span id="confPct">92%</span>
+      </div>
+      <div class="conf-bar-bg">
+        <div class="conf-bar-fill fill-positive" id="confBarFill"></div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="statWords">—</div>
+        <div class="stat-key">Words</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statScore">—</div>
+        <div class="stat-key">Score</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statIntensity">—</div>
+        <div class="stat-key">Intensity</div>
+      </div>
+    </div>
+
+    <div class="keywords-wrap">
+      <div class="section-label" style="font-size:11px;">Key Signal Words</div>
+      <div class="keyword-tags" id="keywordTags"></div>
+    </div>
+
+    <div class="breakdown">
+      <div class="section-label" style="font-size:11px;">Score Breakdown</div>
+      <div class="breakdown-row">
+        <div class="br-label">Positive</div>
+        <div class="br-bar-bg"><div class="br-bar-fill fill-positive" id="posBar"></div></div>
+        <div class="br-pct" id="posPct" style="color:var(--pos)">0%</div>
+      </div>
+      <div class="breakdown-row">
+        <div class="br-label">Negative</div>
+        <div class="br-bar-bg"><div class="br-bar-fill fill-negative" id="negBar"></div></div>
+        <div class="br-pct" id="negPct" style="color:var(--neg)">0%</div>
+      </div>
+      <div class="breakdown-row">
+        <div class="br-label">Neutral</div>
+        <div class="br-bar-bg"><div class="br-bar-fill fill-neutral" id="neuBar"></div></div>
+        <div class="br-pct" id="neuPct" style="color:var(--neu)">0%</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-section" id="historySection" style="display:none">
+    <h3>Recent Analyses</h3>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <footer>AI Feedback Analyzer &nbsp;·&nbsp; Sentiment Analysis Engine &nbsp;·&nbsp; 2025</footer>
+</div>
+
+<script>
+const positiveWords = ['fantastic','great','amazing','excellent','wonderful','love','best','perfect','happy','good','awesome','beautiful','incredible','outstanding','superb','brilliant','delightful','pleasant','impressive','satisfied','recommend','enjoy','positive','helpful','easy','fast','quality','reliable','comfortable','friendly','efficient'];
+const negativeWords = ['terrible','bad','awful','horrible','worst','hate','disappointing','poor','broken','useless','waste','slow','difficult','problem','issue','failed','defective','unhappy','frustrated','angry','dissatisfied','ugly','cheap','unreliable','rude','unhelpful','late','missing','defect','wrong','never'];
+const intensifiers = ['absolutely','completely','totally','very','extremely','incredibly','really','so','super','highly','quite','utterly','thoroughly'];
+
+let history = [];
+
+document.getElementById('reviewText').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length;
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const ta = document.getElementById('reviewText');
+    ta.value = btn.dataset.text;
+    document.getElementById('charCount').textContent = ta.value.length;
+    ta.focus();
+  });
+});
+
+function analyzeSentiment() {
+  const text = document.getElementById('reviewText').value.trim();
+  if (!text) { document.getElementById('reviewText').focus(); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  const spinner = document.getElementById('spinner');
+  const label = document.getElementById('btnLabel');
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  label.textContent = 'Analyzing…';
+
+  setTimeout(() => {
+    const result = computeSentiment(text);
+    displayResult(result, text);
+    addToHistory(text, result);
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    label.textContent = 'Analyze Sentiment';
+  }, 900);
+}
+
+function computeSentiment(text) {
+  const words = text.toLowerCase().match(/\b[a-z']+\b/g) || [];
+  let posScore = 0, negScore = 0, intensMult = 1;
+  const foundPos = [], foundNeg = [];
+
+  words.forEach((w, i) => {
+    if (intensifiers.includes(w)) intensMult = 1.5;
+    else intensMult = 1;
+    if (positiveWords.includes(w)) { posScore += intensMult; if (!foundPos.includes(w)) foundPos.push(w); }
+    else if (negativeWords.includes(w)) { negScore += intensMult; if (!foundNeg.includes(w)) foundNeg.push(w); }
+  });
+
+  const negations = (text.toLowerCase().match(/\b(not|no|never|don't|doesn't|didn't|won't|wouldn't|can't|couldn't)\b/g) || []).length;
+  if (negations > 0) { const tmp = posScore; posScore = negScore + negations * 0.5; negScore = tmp + negations * 0.5; }
+
+  const total = posScore + negScore + 0.01;
+  const neuScore = Math.max(0, words.length * 0.1 - total * 2);
+  const grand = posScore + negScore + neuScore + 0.01;
+
+  let sentiment, confidence;
+  if (posScore > negScore * 1.2) { sentiment = 'positive'; confidence = Math.min(97, 55 + (posScore / grand) * 60); }
+  else if (negScore > posScore * 1.2) { sentiment = 'negative'; confidence = Math.min(97, 55 + (negScore / grand) * 60); }
+  else { sentiment = 'neutral'; confidence = Math.min(90, 50 + (neuScore / grand) * 50); }
+
+  const intensity = total > 6 ? 'High' : total > 2 ? 'Medium' : 'Low';
+  const score = ((posScore - negScore) / (total + 1)).toFixed(2);
+  const posP = Math.round(posScore / grand * 100);
+  const negP = Math.round(negScore / grand * 100);
+  const neuP = 100 - posP - negP;
+
+  return {
+    sentiment, confidence: Math.round(confidence),
+    posP, negP, neuP: Math.max(0, neuP),
+    intensity, score,
+    words: words.length,
+    keywords: { pos: foundPos.slice(0,6), neg: foundNeg.slice(0,6) }
+  };
+}
+
+function displayResult(r, text) {
+  const card = document.getElementById('resultCard');
+  card.style.display = 'block';
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  const icons = { positive: '😊', negative: '😞', neutral: '😐' };
+  const iconClass = { positive: 'icon-positive', negative: 'icon-negative', neutral: 'icon-neutral' };
+  const labelClass = { positive: 'positive-label', negative: 'negative-label', neutral: 'neutral-label' };
+  const fillClass = { positive: 'fill-positive', negative: 'fill-negative', neutral: 'fill-neutral' };
+
+  document.getElementById('sentimentIcon').textContent = icons[r.sentiment];
+  document.getElementById('sentimentIcon').className = 'sentiment-icon ' + iconClass[r.sentiment];
+  document.getElementById('sentimentLabel').textContent = r.sentiment.charAt(0).toUpperCase() + r.sentiment.slice(1);
+  document.getElementById('sentimentLabel').className = labelClass[r.sentiment];
+  document.getElementById('confidenceText').textContent = r.confidence + '%';
+  document.getElementById('wordCount').textContent = r.words;
+  document.getElementById('confPct').textContent = r.confidence + '%';
+
+  const fill = document.getElementById('confBarFill');
+  fill.className = 'conf-bar-fill ' + fillClass[r.sentiment];
+  setTimeout(() => { fill.style.width = r.confidence + '%'; }, 50);
+
+  document.getElementById('statWords').textContent = r.words;
+  document.getElementById('statScore').textContent = r.score > 0 ? '+' + r.score : r.score;
+  document.getElementById('statIntensity').textContent = r.intensity;
+
+  const tags = document.getElementById('keywordTags');
+  tags.innerHTML = '';
+  r.keywords.pos.forEach(k => { const t = document.createElement('span'); t.className = 'tag tag-pos'; t.textContent = k; tags.appendChild(t); });
+  r.keywords.neg.forEach(k => { const t = document.createElement('span'); t.className = 'tag tag-neg'; t.textContent = k; tags.appendChild(t); });
+  if (!r.keywords.pos.length && !r.keywords.neg.length) {
+    const t = document.createElement('span'); t.className = 'tag tag-neu'; t.textContent = 'no signal words'; tags.appendChild(t);
+  }
+
+  setTimeout(() => {
+    document.getElementById('posBar').style.width = r.posP + '%';
+    document.getElementById('negBar').style.width = r.negP + '%';
+    document.getElementById('neuBar').style.width = r.neuP + '%';
+  }, 80);
+  document.getElementById('posPct').textContent = r.posP + '%';
+  document.getElementById('negPct').textContent = r.negP + '%';
+  document.getElementById('neuPct').textContent = r.neuP + '%';
+}
+
+function addToHistory(text, result) {
+  history.unshift({ text: text.slice(0, 80) + (text.length > 80 ? '…' : ''), sentiment: result.sentiment });
+  if (history.length > 5) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const sec = document.getElementById('historySection');
+  const list = document.getElementById('historyList');
+  sec.style.display = 'block';
+  list.innerHTML = '';
+  const dotColor = { positive: 'var(--pos)', negative: 'var(--neg)', neutral: 'var(--neu)' };
+  const badgeClass = { positive: 'hist-badge hist-pos', negative: 'hist-badge hist-neg', neutral: 'hist-badge hist-neu' };
+  history.forEach(item => {
+    const el = document.createElement('div');
+    el.className = 'history-item';
+    el.innerHTML = `<div class="hist-dot" style="background:${dotColor[item.sentiment]}"></div><div class="hist-text">${item.text}</div><span class="${badgeClass[item.sentiment]}">${item.sentiment}</span>`;
+    el.addEventListener('click', () => {
+      document.getElementById('reviewText').value = item.text.replace('…','');
+      document.getElementById('charCount').textContent = item.text.length;
+    });
+    list.appendChild(el);
+  });
+}
+
+function clearAll() {
+  document.getElementById('reviewText').value = '';
+  document.getElementById('charCount').textContent = '0';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('posBar').style.width = '0%';
+  document.getElementById('negBar').style.width = '0%';
+  document.getElementById('neuBar').style.width = '0%';
+  document.getElementById('confBarFill').style.width = '0%';
+}
+</script>
+</body>
+</html>
